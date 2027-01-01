@@ -4,7 +4,6 @@ A quest-style tracker for Olympiad maths. Plain HTML, CSS and JavaScript.
 
 ## Where problems come from
 
-- Warm-up and Training: 20 built-in problems (`data.js`; add your own there).
 - Competition problems: MathNet (https://huggingface.co/datasets/ShadenA/MathNet),
   searched live through Hugging Face. It is tagged CC BY 4.0, but contest organisers keep
   any rights they claim, and the authors ask to be cited. Keep the source link if you publish.
