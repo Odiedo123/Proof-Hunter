@@ -1,47 +1,99 @@
-# Proof Hunter
+<div align="center">
 
-A quest-style tracker for Olympiad maths. Plain HTML, CSS and JavaScript, no build step.
+# ⚔️ PROOF HUNTER ⚔️
 
-## Try it now
-Unzip and open `index.html` in a browser. Everything except Google sign-in works,
-and your log is saved in that browser. Use Journal > Download backup now and then.
+### Olympiad maths, for geeks.
 
-## Publish with Google sign-in (Firebase free "Spark" plan)
-1. Go to https://console.firebase.google.com and create a project.
-2. Build > Authentication > Get started > enable **Google**.
-3. Build > Firestore Database > Create database (production mode).
-4. Firestore > Rules: paste the contents of `firestore.rules`, then Publish.
-5. Project settings > Your apps > Web (`</>`). Copy the config into `firebase-config.js`.
-6. In this folder, with Node.js installed:
+**Ever wanted to do problems. I got you.**
 
-       npm install -g firebase-tools
-       firebase login
-       firebase use --add
-       firebase deploy
+[**▶ LIVE SITE**](https://proof-hunter-db05c.web.app)
 
-Your site is then live at `https://YOUR-PROJECT.web.app`.
-If you host elsewhere, add that domain under Authentication > Settings > Authorized domains.
+![HTML](https://img.shields.io/badge/HTML-CSS-JS-6366f1?style=for-the-badge)
+![Firebase](https://img.shields.io/badge/Firebase-live-f59e0b?style=for-the-badge)
+![Build step](https://img.shields.io/badge/build_step-none-10b981?style=for-the-badge)
 
-The Firebase config is meant to be public. The rules file is what keeps each person's log private.
+</div>
 
-## Where problems come from
-- Warm-up and Training: 20 built-in problems (`data.js`; add your own there).
-- Competition problems: MathNet (https://huggingface.co/datasets/ShadenA/MathNet),
-  searched live through Hugging Face. It is tagged CC BY 4.0, but contest organisers keep
-  any rights they claim, and the authors ask to be cited. Keep the source link if you publish.
-- Contest references (IMO, AMC, AIME, USAMO, USAJMO, APMO) link to the AoPS wiki.
-- If MathNet is unreachable, sets fall back to a built-in list of IMO references.
+---
 
-## Levels and times
-XP is set by competition: Warm-up 5, Training and AMC 10, AIME and JBMO 20,
-APMO, EGMO, BMO, RMM, USAJMO and USAMO 35, IMO and IMO Shortlist 60, anything else 20.
-Ranks: D at level 7, C at 14, B at 22, A at 30, S at 40.
-Times are your own estimates. Averages skip solves with no time entered.
+## 🔥 What it does
 
-## If MathNet is slow or down
-Run `python3 get_problems.py` in this folder. It saves a copy of the competition problems
-to `bank.js`, which the site then uses instead of fetching them live. Deploy afterwards.
-The copy skips problems that need a figure. Keep the MathNet source links.
+| | |
+|---|---|
+| 🗡️ **Quests** | Problem sets that climb from warm-ups(around AMC) to IMO . Pick a topic or take a mixture. |
+| ✅ **Solve log** | Tick off a problem by reference (`IMO 2019 P4`) or by pasting its statement. |
+| 🧠 **Journal** | Record what you learnt and a rough idea of your solution. LaTeX works. |
+| ⏱️ **Times** | Estimate how long each solve took and see your averages. |
+| 📊 **Dashboard** | Topic power chart, competition × problem number grid, 52-week activity map and a daily quest. |
+| ☁️ **Sync** | Sign in with Google to sync data across devices(works on mobile for whatever reason) |
 
-## GitHub
-`bash publish_github.sh` saves to a private repository. `bash auto_refresh.sh` sets up the weekly refresh.
+## 🏹 Hunter ranks
+
+Every solve earns XP. Levels follow the Minecraft XP curve.
+
+| Rank | E | D | C | B | A | S |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| **Level** | 0 | 7 | 14 | 22 | 30 | 40 |
+
+| Solve | XP |
+|---|--:|
+| Warm-up | 5 |
+| Training, AMC 10 / 12 | 10 |
+| AIME, JBMO | 20 |
+| EGMO, APMO, BMO, RMM, USA(J)MO | 35 |
+| **IMO and IMO Shortlist** | **60** |
+
+## 🚪 Quest sizes
+
+`Short (6)` · `Standard (9)` · `Long (12)` · `Warm-up drill (10)`
+
+## 📚 The problem vault
+
+- **Warm-ups and training:** original problems, including 60 AMC-style multiple-choice questions with hints and answers.
+- **Competition problems:** JBMO, EGMO, APMO, Balkan, RMM and IMO from [MathNet](https://huggingface.co/datasets/ShadenA/MathNet), filtered to English.
+- **Real AMC:** mixed sets link out to [AoPS](https://artofproblemsolving.com/wiki).
+- **Weekly refresh:** a GitHub Action updates the saved copy every Monday and redeploys.
+
+## 🛠️ Run it locally
+
+```bash
+python3 get_problems.py        # optional: save a copy of the problems
+python3 -m http.server 8000    # then open http://localhost:8000
+```
+
+## 🚀 Ship it
+
+```bash
+git pull --rebase              # get the weekly updates first
+bash publish_github.sh         # save to GitHub
+firebase deploy --only hosting # update the live site
+```
+
+## 🗺️ Map of the dungeon
+
+| File | Job |
+|---|---|
+| `index.html`, `styles.css` | Layout and frosted glass |
+| `app.js` | Dashboard, quests, journal, XP |
+| `source.js` | Finds problems (MathNet and AoPS) |
+| `store.js` | Saves to the browser and Firestore |
+| `data.js`, `warmups.js` | Built-in problems |
+| `get_problems.py`, `bank.js` | Downloader and the saved copy |
+| `firestore.rules` | Keeps each hunter's log private |
+
+## 🔐 Security
+
+The Firebase web config is public by design.I didn't put private API keys here do not worry or try to hack me.**
+
+## 🙏 Credits
+
+- Competition problems: **MathNet** (Alshammari et al., ICLR 2026), tagged CC BY 4.0. Contest organisers keep any rights they claim.
+- Maths rendering: [KaTeX](https://katex.org).
+
+---
+
+<div align="center">
+
+**The gate is open. GO do some math.** ⚔️
+
+</div>
