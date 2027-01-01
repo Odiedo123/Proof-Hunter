@@ -73,11 +73,19 @@ function parseRef(input) {
 async function hf(path, params) {
   const url = `${HF}/${path}?` + new URLSearchParams({ dataset: "ShadenA/MathNet", split: "train", ...params });
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 20000);
+  const timer = setTimeout(() => ctrl.abort(), 30000);
   try {
     const res = await fetch(url, { signal: ctrl.signal });
-    if (!res.ok) throw new Error("MathNet answered " + res.status);
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new Error(`/${path} (${params.config}) answered ${res.status}${body.error ? ": " + body.error : ""}`);
+    }
     return await res.json();
+  } catch (e) {
+    const why = e.name === "AbortError" ? `/${path} (${params.config}) timed out after 30 seconds`
+      : e instanceof TypeError ? `the browser could not connect to /${path} (${e.message})` : e.message;
+    console.error("MathNet:", why, url);
+    throw new Error(why);
   } finally { clearTimeout(timer); }
 }
 
@@ -98,36 +106,112 @@ function toProblem(r) {
 }
 
 const words = s => new Set((s.toLowerCase().replace(/\\[a-z]+/g, " ").match(/[a-z]{3,}|\d+/g) || []));
+const COMPETITIONS = [...new Set(TIERS.flatMap(t => t.configs || []))];
+const memory = {};
+const cacheKey = config => "proofhunter:pool:" + config;
+
+// Problems saved on this site by get_problems.py (bank.js), if you ran it.
+const banked = config => ((window.MATHNET_BANK || {})[config] || []).map(row => toProblem({ row }));
+
+// Read one page of rows. This does not need MathNet's search index.
+async function page(config, offset) {
+  try { return await hf("rows", { config, offset, length: 100 }); }
+  catch { return await hf("rows", { config, offset, length: 20 }); }
+}
+
+// A pool of problems for one competition: saved copy, then live rows, then what this browser saw before.
+async function loadPool(config) {
+  const saved = banked(config);
+  if (saved.length) return saved;
+  if (memory[config]) return memory[config];
+  try {
+    let data = await page(config, 0);
+    const total = data.num_rows_total || 0;
+    if (total > 100) {
+      try { data = await page(config, Math.floor(Math.random() * (total - 100))); } catch {}
+    }
+    const pool = (data.rows || []).map(toProblem);
+    try { localStorage.setItem(cacheKey(config), JSON.stringify(pool.map(p => ({ ...p, images: [] })).filter(p => !p.text.includes("![")))); } catch {}
+    return memory[config] = pool;
+  } catch (e) {
+    let old = [];
+    try { old = JSON.parse(localStorage.getItem(cacheKey(config))) || []; } catch {}
+    if (old.length) return old;
+    throw e;
+  }
+}
 
 // Match a pasted statement. Returns candidates with a 0..1 word-overlap score.
 async function matchStatement(text) {
   const mine = words(text);
-  const stop = /^(the|and|that|for|all|let|with|are|each|such|prove|find|show|there|exists|positive|integers?|numbers?|given|any)$/;
-  const query = [...mine].filter(w => !stop.test(w)).sort((a, b) => b.length - a.length).slice(0, 6).join(" ");
-  if (!query) return [];
-  const calls = ["all", "IMO"].map(config => hf("search", { config, query, offset: 0, length: 20 }));
-  const done = await Promise.allSettled(calls);
-  const ok = done.filter(d => d.status === "fulfilled");
-  if (!ok.length) throw done[0].reason;
   const seen = new Map();
-  ok.flatMap(d => d.value.rows || []).map(toProblem).forEach(p => {
+  const add = list => list.forEach(p => {
     const theirs = words(p.text);
     const both = [...mine].filter(w => theirs.has(w)).length;
     p.score = both / (mine.size + theirs.size - both || 1);
     seen.set(p.key, p);
   });
-  return [...seen.values()].sort((a, b) => b.score - a.score).slice(0, 4);
+  const best = () => [...seen.values()].sort((a, b) => b.score - a.score).slice(0, 4);
+  const good = () => best().some(p => p.score > .5);
+
+  COMPETITIONS.forEach(c => add(banked(c)));
+  if (good()) return best();
+
+  const stop = /^(the|and|that|for|all|let|with|are|each|such|prove|find|show|there|exists|positive|integers?|numbers?|given|any)$/;
+  const query = [...mine].filter(w => !stop.test(w)).sort((a, b) => b.length - a.length).slice(0, 6).join(" ");
+  if (!query) return best();
+  try {
+    add(((await hf("search", { config: "IMO", query, offset: 0, length: 20 })).rows || []).map(toProblem));
+    add(((await hf("search", { config: "all", query, offset: 0, length: 20 })).rows || []).map(toProblem));
+    return best();
+  } catch (searchError) {
+    // Search is unavailable, so read through the competitions page by page.
+    let failed = 0;
+    for (const config of COMPETITIONS) {
+      if (banked(config).length) continue;
+      try {
+        for (let offset = 0, total = 1; offset < Math.min(total, 500) && !good(); offset += 100) {
+          const data = await hf("rows", { config, offset, length: 100 });
+          total = data.num_rows_total || 0;
+          add((data.rows || []).map(toProblem));
+        }
+      } catch { if (++failed >= 3) break; }
+      if (good()) break;
+    }
+    if (!seen.size) throw searchError;
+    return best();
+  }
 }
 
-// Random MathNet problems of one topic from one tier.
+// True when a statement reads as English. Other languages lack these words.
+function isEnglish(text) {
+  const plain = String(text).replace(/\$\$[\s\S]*?\$\$|\$[^$]*\$|\\[a-z]+/gi, " ").toLowerCase();
+  const letters = plain.match(/\p{L}/gu) || [];
+  const foreign = plain.match(/[^\u0000-\u024f\P{L}]/gu) || [];
+  if (foreign.length > letters.length * .2) return false;
+  const found = new Set(plain.match(/\b(the|and|that|find|prove|show|determine|such|there|each|with|let|which|what|how|are|can|for)\b/g));
+  return found.size >= 2;
+}
+
+// A random real AMC 10 or 12 problem from the first 15, read on AoPS.
+function randomAMC() {
+  const pick = list => list[Math.floor(Math.random() * list.length)];
+  const year = 2002 + Math.floor(Math.random() * 24), num = 1 + Math.floor(Math.random() * 15);
+  return { ...makeRef(year, pick(["AMC 10A", "AMC 10B", "AMC 12A", "AMC 12B"]), num), tier: "warmup" };
+}
+
+// Random problems of one topic from one tier.
 async function fetchFromTier(tier, topic, count, exclude) {
-  const config = tier.configs[Math.floor(Math.random() * tier.configs.length)];
-  const params = { config, query: topic, length: 40 };
-  let data = await hf("search", { ...params, offset: 0 });
-  const total = data.num_rows_total || 0;
-  if (total > 40) data = await hf("search", { ...params, offset: Math.floor(Math.random() * (total - 40)) });
-  return (data.rows || []).map(toProblem)
-    .filter(p => p.topic === topic && !exclude.has(p.key) && p.text)
-    .sort(() => Math.random() - .5).slice(0, count)
-    .map(p => ({ ...p, tier: tier.id }));
+  let error = null;
+  for (const config of [...tier.configs].sort(() => Math.random() - .5)) {
+    try {
+      const found = (await loadPool(config))
+        .filter(p => p.topic === topic && !exclude.has(p.key) && p.text && isEnglish(p.text))
+        .sort(() => Math.random() - .5).slice(0, count)
+        .map(p => ({ ...p, tier: tier.id }));
+      if (found.length) return found;
+    } catch (e) { error = e; }
+  }
+  if (error) throw error;
+  return [];
 }

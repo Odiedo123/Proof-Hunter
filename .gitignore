@@ -1,0 +1,5 @@
+.firebase/
+*.log
+*backup*.json
+*.zip
+__pycache__/

@@ -160,9 +160,16 @@ function card(p, extra) {
       p.topic && el("span", { className: "tag", textContent: p.topic }), el("span", { className: "ptitle", textContent: p.title })),
     p.text ? body : null,
     p.hint && el("details", {}, el("summary", { textContent: "Hint" }), p.hint),
+    p.answer && answer(p.answer),
     el("div", { className: "row" },
       el("button", { className: "primary", textContent: done ? "✔ Solved · edit notes" : extra || "I solved it", onclick: () => openSolve(p) }),
       p.url && el("a", { href: p.url, target: "_blank", rel: "noopener", textContent: p.url.includes("huggingface") ? "Source: MathNet" : "Open on AoPS" })));
+}
+
+function answer(text) {
+  const box = el("details", {}, el("summary", { textContent: "Answer" }), text);
+  math(box);
+  return box;
 }
 
 /* ---------- quests ---------- */
@@ -173,18 +180,23 @@ const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).
 async function generate() {
   const btn = $("#generate"), choice = $("#qtopic").value, size = +$("#qsize").value;
   btn.disabled = true; btn.textContent = "Opening gate…";
-  const perTier = { 6: [2, 1, 1, 1, 1], 9: [2, 2, 2, 2, 1], 12: [3, 2, 3, 2, 2] }[size];
+  const perTier = { 6: [2, 1, 1, 1, 1], 9: [3, 1, 2, 2, 1], 12: [4, 2, 2, 2, 2], 10: [10, 0, 0, 0, 0] }[size];
   const order = shuffle(TOPICS);
-  let turn = 0, offline = false;
+  let turn = 0, failures = 0, problem = "";
   const used = new Set(Store.solves.map(s => s.key));
   const out = [];
   for (const [i, tier] of TIERS.entries()) {
     for (let k = 0; k < perTier[i]; k++) {
       const topic = choice === "Mixture" ? order[turn++ % 4] : choice;
       let p = null;
-      if (tier.configs && !offline) {
-        try { [p] = await fetchFromTier(tier, topic, 1, used); }
-        catch { offline = true; }
+      if (tier.configs && failures < 3) {
+        try { [p] = await fetchFromTier(tier, topic, 1, used); failures = 0; }
+        catch (e) { failures++; problem = e.message; }
+      }
+      // In mixtures, one warm-up is a real AMC problem on AoPS (its topic is chosen when you log it).
+      if (tier.id === "warmup" && choice === "Mixture" && k === 0) {
+        const amc = randomAMC();
+        if (!used.has(amc.key)) p = amc;
       }
       if (!p && !tier.configs) {
         const pool = LOCAL_PROBLEMS.filter(x => x.topic === topic && x.tier === tier.id && !used.has(x.key));
@@ -201,8 +213,8 @@ async function generate() {
   quest = out.sort((a, b) => rank(a) - rank(b));
   try { localStorage.setItem("proofhunter:quest", JSON.stringify(quest)); } catch {}
   const notes = [];
-  if (offline) notes.push("MathNet could not be reached, so the harder slots use IMO problems from the built-in list.");
-  if (quest.length < size) notes.push("You have cleared most of the built-in problems for this choice, so this set is shorter.");
+  if (problem) notes.push(`MathNet could not be reached for some slots, so they use IMO problems from the built-in list. Reason: ${problem}`);
+  if (quest.length < perTier.reduce((x, y) => x + y)) notes.push("You have cleared most of the built-in problems for this choice, so this set is shorter.");
   $("#qnote").textContent = notes.join(" "); $("#qnote").hidden = !notes.length;
   btn.disabled = false; btn.textContent = "Generate problem set";
   renderQuest();
@@ -233,8 +245,8 @@ $("#find").onclick = async () => {
     const found = (await matchStatement(text)).filter(p => p.score > .12);
     box.replaceChildren(el("p", {}, found.length ? "Pick the matching problem. " : "No close match. Use “Log without searching”. ", search),
       ...found.map(p => { const c = card(p, "This one, tick it"); c.querySelector(".row").append(el("span", { className: "muted", textContent: Math.round(p.score * 100) + "% word overlap" })); return c; }));
-  } catch {
-    box.replaceChildren(el("p", {}, "MathNet could not be reached. Use “Log without searching”, or try again. ", search));
+  } catch (e) {
+    box.replaceChildren(el("p", {}, `MathNet could not be reached (${e.message}). Use “Log without searching”, or try again. `, search));
   }
   btn.disabled = false;
 };

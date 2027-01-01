@@ -1,0 +1,25 @@
+name: Update problems
+on:
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 get_problems.py
+      - run: |
+          if [ -f bank.js ]; then
+            git config user.name "problem-updater"
+            git config user.email "actions@github.com"
+            git add bank.js
+            git diff --cached --quiet || (git commit -m "Update problems" && git push)
+          fi
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: "${{ secrets.SECRET_NAME }}"
+          projectId: proof-hunter-db05c
+          channelId: live

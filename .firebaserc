@@ -1,7 +1,1 @@
-{
-  "projects": {
-    "proof": "proof-hunter-db05c"
-  },
-  "targets": {},
-  "etags": {}
-}
+{"projects":{"default":"proof-hunter-db05c"}}
