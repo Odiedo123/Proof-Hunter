@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proof Hunter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="glass">
+  <div class="brand">Proof Hunter</div>
+  <nav>
+    <button data-tab="status" class="on">Status</button>
+    <button data-tab="quest">Quests</button>
+    <button data-tab="log">Log a solve</button>
+    <button data-tab="journal">Journal</button>
+  </nav>
+  <div id="account"></div>
+</header>
+
+<div class="xp glass">
+  <div class="badge"><span id="lvl">0</span></div>
+  <div class="xpmain">
+    <div class="xplabel"><span>Level <em id="rank">E-rank</em></span><span id="xptext"></span></div>
+    <div class="xpbar" role="progressbar" aria-label="Experience to next level"><div id="xpfill"></div></div>
+  </div>
+</div>
+
+<main>
+  <section id="status" class="tab on">
+    <div class="overview">
+      <div class="side">
+        <div class="glass count"><span id="solved">0</span><span class="muted">problems solved</span></div>
+        <div class="glass grow"><h2>Daily quest</h2><div id="daily"></div></div>
+      </div>
+      <div class="glass power"><h2>Topic power</h2><div id="radar"></div></div>
+    </div>
+    <div class="glass">
+      <div class="grouphead"><h2>By competition and problem number</h2><span class="muted">solved, with average time</span></div>
+      <div id="comps" class="scroll"></div>
+    </div>
+    <div class="glass"><h2>Last 52 weeks</h2><div class="scroll"><div id="heat"></div></div></div>
+  </section>
+
+  <section id="quest" class="tab">
+    <div class="glass">
+      <h2>Open a gate</h2>
+      <div class="row">
+        <label>Topic <select id="qtopic"><option>Mixture</option></select></label>
+        <label>Size <select id="qsize"><option value="6">Short (6)</option><option value="9" selected>Standard (9)</option><option value="12">Long (12)</option></select></label>
+        <button class="primary" id="generate">Generate problem set</button>
+      </div>
+      <p class="muted">Sets climb from warm-ups to IMO.</p>
+      <div id="qnote" class="note" hidden></div>
+    </div>
+    <div id="questlist"></div>
+  </section>
+
+  <section id="log" class="tab">
+    <div class="glass">
+      <h2>What did you solve?</h2>
+      <textarea id="input" rows="4" placeholder="IMO 2019 P4, an AoPS wiki link, or paste the problem statement"></textarea>
+      <div class="row"><button class="primary" id="find">Find problem</button><button id="manual">Log without searching</button></div>
+      <div id="results"></div>
+    </div>
+  </section>
+
+  <section id="journal" class="tab">
+    <div class="glass">
+      <h2>Journal</h2>
+      <div class="row">
+        <input id="jsearch" placeholder="Search your notes">
+        <button id="export">Download backup</button>
+        <label class="filebtn">Restore backup<input type="file" id="import" accept=".json" hidden></label>
+      </div>
+    </div>
+    <div id="chips"></div>
+    <div id="entries"></div>
+  </section>
+</main>
+
+<dialog id="solve">
+  <form method="dialog" id="solveform">
+    <h2>Quest complete</h2>
+    <div id="stitle" class="ptitle"></div>
+    <div class="fields">
+      <label>Competition <input id="scomp" list="complist" placeholder="IMO, RMM, AMC 12"></label>
+      <label>Problem number <input id="snum" type="number" min="1" max="40" inputmode="numeric"></label>
+      <label>Topic <select id="stopic" required><option value="">Choose…</option></select></label>
+      <label>Time taken (minutes) <input id="stime" type="number" min="1" inputmode="numeric" placeholder="Your estimate"></label>
+    </div>
+    <datalist id="complist"></datalist>
+    <label for="slearn">What I learnt</label>
+    <textarea id="slearn" rows="3" placeholder="The key trick, and when I would try it again"></textarea>
+    <label for="sidea">Rough idea of my solution</label>
+    <textarea id="sidea" rows="5" placeholder="Main steps. $LaTeX$ works."></textarea>
+    <div class="row end"><button type="button" id="cancel">Cancel</button><button class="primary" value="save">Mark as solved</button></div>
+  </form>
+</dialog>
+<div id="toast" role="status"></div>
+
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script defer src="firebase-config.js"></script>
+<script defer src="data.js"></script>
+<script defer src="source.js"></script>
+<script defer src="store.js"></script>
+<script defer src="app.js"></script>
+</body>
+</html>
