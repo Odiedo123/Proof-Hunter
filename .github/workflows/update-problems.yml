@@ -20,6 +20,6 @@ jobs:
           fi
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
-          firebaseServiceAccount: "${{ secrets.SECRET_NAME }}"
+          firebaseServiceAccount: "${{ secrets.FIREBASE_SERVICE_ACCOUNT_PROOF_HUNTER_DB05C }}"
           projectId: proof-hunter-db05c
           channelId: live
